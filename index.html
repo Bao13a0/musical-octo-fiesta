@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>数字凑十挑战 - 2分钟版</title>
+    <style>
+        :root {
+            --bg-color: #E0E5EC;
+            --soft-shadow: 9px 9px 16px rgb(163,177,198,0.6), -9px -9px 16px rgba(255,255,255, 0.5);
+            --inner-shadow: inset 6px 6px 12px #B8B9BE, inset -6px -6px 12px #FFFFFF;
+            --ios-blue: #007AFF;
+            --cell-size: 34px; 
+        }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: -apple-system, system-ui, sans-serif;
+            margin: 0; display: flex; flex-direction: column; align-items: center;
+            height: 100vh; user-select: none; -webkit-user-select: none;
+            overflow: hidden; touch-action: none;
+        }
+
+        /* 顶部面板 */
+        #header-row { display: flex; gap: 10px; width: 95%; margin-top: 15px; justify-content: center; }
+        .panel { background: var(--bg-color); border-radius: 14px; padding: 10px; box-shadow: var(--soft-shadow); flex: 1; }
+        .panel-title { font-size: 11px; color: #666; font-weight: 600; }
+        .rank-text { color: var(--ios-blue); font-size: 16px; margin-top: 2px; display: block; font-weight: bold; }
+        
+        .progress-container {
+            height: 6px; background: #d1d9e6; border-radius: 3px;
+            margin: 8px 0; box-shadow: inset 2px 2px 5px #b8b9be; overflow: hidden;
+        }
+        .progress-bar { height: 100%; width: 0%; background: var(--ios-blue); transition: width 0.3s ease; }
+
+        /* 游戏区域 */
+        #game-outer {
+            margin-top: 12px; padding: 8px; background: var(--bg-color);
+            border-radius: 20px; box-shadow: var(--soft-shadow); position: relative;
+        }
+
+        #game-grid {
+            background: var(--bg-color); display: grid;
+            grid-template-columns: repeat(10, var(--cell-size));
+            grid-template-rows: repeat(16, var(--cell-size));
+            gap: 3px; border-radius: 10px; box-shadow: var(--inner-shadow); padding: 8px;
+        }
+
+        .cell {
+            width: var(--cell-size); height: var(--cell-size);
+            background: #FFFFFF; border-radius: 6px; display: flex;
+            justify-content: center; align-items: center; font-size: 18px;
+            font-weight: 700; color: #333; box-shadow: 1px 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .cell.selecting { background-color: #A2D2FF !important; color: #007AFF; transform: scale(0.92); }
+        .cleared { visibility: hidden; }
+
+        /* 选择框 */
+        #selector {
+            position: absolute; background: rgba(0, 122, 255, 0.2);
+            border: 1.5px solid var(--ios-blue); border-radius: 4px;
+            pointer-events: none; display: none; z-index: 100;
+        }
+
+        /* 底部工具栏 */
+        #toolbar { margin-top: 15px; display: flex; gap: 20px; }
+        .tool-btn { width: 50px; height: 50px; border-radius: 50%; background: var(--bg-color); box-shadow: var(--soft-shadow); border: none; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer;}
+        .tool-btn:active { box-shadow: var(--inner-shadow); transform: scale(0.95); }
+        .tool-label { font-size: 9px; color: #777; margin-top: 2px; }
+
+        /* 动画 */
+        @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-60px); opacity: 0; } }
+
+        /* 弹窗 */
+        #overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(224, 229, 236, 0.95); display: flex; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal { background: var(--bg-color); padding: 30px; border-radius: 30px; box-shadow: var(--soft-shadow); text-align: center; width: 260px; }
+        .btn-main { background: var(--ios-blue); color: white; border: none; padding: 12px 40px; border-radius: 20px; font-weight: bold; margin-top: 20px; cursor: pointer; width: 100%;}
+    </style>
+</head>
+<body>
+
+<div id="header-row">
+    <div class="panel">
+        <div class="panel-title">称号 <span id="timer">120</span>s</div>
+        <span class="rank-text" id="rank-display">托儿所</span>
+        <div class="progress-container"><div class="progress-bar" id="bar"></div></div>
+    </div>
+    <div class="panel">
+        <div class="panel-title">得分</div>
+        <span class="rank-text" id="score-display">0</span>
+        <div style="font-size: 9px; color:#8E8E93; margin-top:4px;">1格计1分</div>
+    </div>
+</div>
+
+<div id="game-outer">
+    <div id="game-grid"></div>
+    <div id="selector"></div>
+</div>
+
+<div id="toolbar">
+    <div class="tool-btn" onclick="shuffleGrid()"><span style="font-size:18px">🔄</span><span class="tool-label">重排</span></div>
+    <div class="tool-btn" onclick="alert('看视频获提示')"><span style="font-size:18px">💡</span><span class="tool-label">提示</span></div>
+    <div class="tool-btn" onclick="addTime()"><span style="font-size:18px">⏳</span><span class="tool-label">加时</span></div>
+</div>
+
+<div id="overlay">
+    <div class="modal">
+        <h2 style="color:#444; margin-bottom:10px;">凑十挑战</h2>
+        <p style="color:#777; font-size: 14px; line-height:1.6;">滑动框选数字，总和为10消除<br>消除1个数字得1分<br>考验观察力的时候到了！</p>
+        <button class="btn-main" onclick="initGame()">开始挑战</button>
+    </div>
+</div>
+
+<script>
+    const ROWS = 16, COLS = 10;
+    const RANKS = ["托儿所", "幼儿园", "小学生", "初中生", "高中生", "大学生", "研究生", "博士后", "院士"];
+    // 门槛稍微上调以适配2分钟的时长
+    const THRESHOLDS = [0, 30, 55, 75, 95, 105, 115, 120, 125];
+    
+    let grid = [], score = 0, timeLeft = 120, gameActive = false, timer = null;
+    let isDragging = false, startX, startY;
+
+    const gridEl = document.getElementById('game-grid');
+    const selector = document.getElementById('selector');
+
+    // 链条式凑十算法：保证游戏有解且体感自然
+    function generateNumberPool() {
+        let pool = [];
+        const total = ROWS * COLS;
+        while (pool.length < total) {
+            let rand = Math.random();
+            // 组合长度概率：60%双数凑十, 30%三数凑十, 10%四数凑十
+            let len = rand < 0.6 ? 2 : (rand < 0.9 ? 3 : 4); 
+            if (pool.length + len > total) len = total - pool.length;
+
+            let currentSum = 0;
+            for (let i = 0; i < len - 1; i++) {
+                let max = 10 - currentSum - (len - 1 - i);
+                let n = max <= 1 ? 1 : Math.floor(Math.random() * (max - 1)) + 1;
+                pool.push(n);
+                currentSum += n;
+            }
+            pool.push(10 - currentSum);
+        }
+        // 洗牌
+        for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        return pool;
+    }
+
+    function initGame() {
+        document.getElementById('overlay').style.display = 'none';
+        score = 0; timeLeft = 120; gameActive = true;
+        gridEl.innerHTML = '';
+        grid = [];
+        const pool = generateNumberPool();
+        
+        for(let r=0; r<ROWS; r++){
+            grid[r] = [];
+            for(let c=0; c<COLS; c++){
+                let val = pool[r * COLS + c];
+                let el = document.createElement('div');
+                el.className = 'cell';
+                el.innerText = val;
+                gridEl.appendChild(el);
+                grid[r][c] = { val, el, cleared: false };
+            }
+        }
+        updateUI();
+        if(timer) clearInterval(timer);
+        timer = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').innerText = timeLeft;
+            if(timeLeft <= 0) gameOver();
+        }, 1000);
+    }
+
+    function updateUI() {
+        document.getElementById('score-display').innerText = score;
+        let rIdx = 0;
+        for(let i=0; i<THRESHOLDS.length; i++) {
+            if(score >= THRESHOLDS[i]) rIdx = i;
+        }
+        document.getElementById('rank-display').innerText = RANKS[rIdx];
+        let cMin = THRESHOLDS[rIdx], nMax = THRESHOLDS[rIdx + 1] || 180;
+        document.getElementById('bar').style.width = ((score - cMin) / (nMax - cMin) * 100) + "%";
+    }
+
+    const handleStart = (e) => {
+        if(!gameActive) return;
+        isDragging = true;
+        const touch = e.touches ? e.touches[0] : e;
+        const rect = gridEl.getBoundingClientRect();
+        startX = touch.clientX; startY = touch.clientY;
+        selector.style.display = 'block';
+        updateSelector(touch);
+    };
+
+    const handleMove = (e) => {
+        if(!isDragging) return;
+        const touch = e.touches ? e.touches[0] : e;
+        updateSelector(touch);
+        const sRect = selector.getBoundingClientRect();
+        grid.flat().forEach(item => {
+            if(item.cleared) return;
+            const r = item.el.getBoundingClientRect();
+            const overlap = !(r.right < sRect.left || r.left > sRect.right || r.bottom < sRect.top || r.top > sRect.bottom);
+            item.el.classList.toggle('selecting', overlap);
+        });
+    };
+
+    const handleEnd = (e) => {
+        if(!isDragging) return;
+        isDragging = false;
+        selector.style.display = 'none';
+        let sum = 0, selected = [];
+        grid.flat().forEach(item => {
+            if(item.el.classList.contains('selecting')) {
+                sum += item.val;
+                selected.push(item);
+                item.el.classList.remove('selecting');
+            }
+        });
+
+        if(sum === 10 && selected.length > 0) {
+            let pts = selected.length;
+            // 补偿奖励：大组合多给1分
+            if (pts >= 5) pts += 1; 
+            
+            score += pts;
+            selected.forEach(i => { 
+                i.cleared = true; 
+                i.el.classList.add('cleared'); 
+            });
+
+            if (navigator.vibrate) navigator.vibrate(15);
+            
+            const ex = e.changedTouches ? e.changedTouches[0].clientX : startX;
+            const ey = e.changedTouches ? e.changedTouches[0].clientY : startY;
+            showFloat(pts, ex, ey);
+            updateUI();
+        }
+    };
+
+    function updateSelector(t) {
+        const r = gridEl.getBoundingClientRect();
+        selector.style.left = (Math.min(t.clientX, startX) - r.left) + 'px';
+        selector.style.top = (Math.min(t.clientY, startY) - r.top) + 'px';
+        selector.style.width = Math.abs(t.clientX - startX) + 'px';
+        selector.style.height = Math.abs(t.clientY - startY) + 'px';
+    }
+
+    function showFloat(n, x, y) {
+        const f = document.createElement('div');
+        f.innerText = `+${n}`;
+        f.style.cssText = `position:fixed; left:${x}px; top:${y}px; color:#007AFF; font-weight:bold; font-size:24px; pointer-events:none; animation:floatUp 0.8s ease-out forwards; z-index:2000;`;
+        document.body.appendChild(f);
+        setTimeout(() => f.remove(), 800);
+    }
+
+    function shuffleGrid() {
+        if(!gameActive) return;
+        const pool = generateNumberPool();
+        let idx = 0;
+        grid.flat().forEach(item => { 
+            if(!item.cleared) { 
+                item.val = pool[idx++]; 
+                item.el.innerText = item.val; 
+            }
+        });
+    }
+
+    function addTime() { 
+        if(gameActive) { 
+            timeLeft += 10; 
+            document.getElementById('timer').innerText = timeLeft; 
+        } 
+    }
+
+    function gameOver() { 
+        gameActive = false; 
+        clearInterval(timer); 
+        alert("挑战结束！您的最终得分: " + score); 
+        location.reload(); 
+    }
+
+    gridEl.addEventListener('mousedown', handleStart);
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleEnd);
+    gridEl.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(e); }, {passive:false});
+    window.addEventListener('touchmove', (e) => { handleMove(e); }, {passive:false});
+    window.addEventListener('touchend', (e) => { handleEnd(e); });
+</script>
+</body>
+</html>
